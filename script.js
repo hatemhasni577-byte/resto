@@ -1,112 +1,55 @@
-// --- 1. CONFIG WORKER (CLOUDFLARE) ---
-const WORKER_URL = "https://resto.hatemhasni577.workers.dev";
+const ALLOWED_ORIGIN = "https://hatemhasni577-byte.github.io";
 
-// --- 2. TABLE NUMBER FROM URL (?table=5) ---
-const params = new URLSearchParams(window.location.search);
-const tableNumber = params.get("table") || "Inconnue";
-document.getElementById("table-display").textContent = `Table ${tableNumber}`;
-
-// --- 3. MENU DATA ---
-const menuItems = [
-  { name: "Salade César", desc: "Poulet grillé, parmesan, croûtons", price: "14 DT", category: "Entrées" },
-  { name: "Brik à l'œuf", desc: "Thon, câpres, persil", price: "6 DT", category: "Entrées" },
-  { name: "Pizza Margherita", desc: "Tomate, mozzarella, basilic", price: "18 DT", category: "Plats" },
-  { name: "Escalope Grillée", desc: "Avec frites et légumes sautés", price: "22 DT", category: "Plats" },
-  { name: "Tiramisu", desc: "Café, mascarpone", price: "10 DT", category: "Desserts" },
-  { name: "Eau 1L", desc: "Plate ou gazeuse", price: "3 DT", category: "Boissons" },
-];
-
-const categoriesEl = document.getElementById("categories");
-const menuListEl = document.getElementById("menu-list");
-const categories = ["Tous", ...new Set(menuItems.map(item => item.category))];
-
-function renderCategories(activeCat) {
-  categoriesEl.innerHTML = categories
-    .map(
-      cat =>
-        `<button class="cat-btn ${cat === activeCat ? "active" : ""}" data-cat="${cat}">${cat}</button>`
-    )
-    .join("");
-
-  categoriesEl.querySelectorAll(".cat-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      renderCategories(btn.dataset.cat);
-      renderMenu(btn.dataset.cat);
-    });
-  });
+function corsHeaders() {
+  return {
+    "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Vary": "Origin",
+  };
 }
 
-function renderMenu(filter) {
-  const filtered = filter === "Tous" ? menuItems : menuItems.filter(i => i.category === filter);
-  menuListEl.innerHTML = filtered
-    .map(
-      item => `
-      <div class="menu-item">
-        <div class="item-info">
-          <h3>${item.name}</h3>
-          <p>${item.desc}</p>
-        </div>
-        <div class="item-price">${item.price}</div>
-      </div>`
-    )
-    .join("");
-}
+export default {
+  async fetch(request, env) {
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders() });
+    }
 
-renderCategories("Tous");
-renderMenu("Tous");
+    if (request.method !== "POST") {
+      return new Response("Method Not Allowed", {
+        status: 405,
+        headers: corsHeaders(),
+      });
+    }
 
-// --- 4. APPEL SERVEUR / ADDITION (WORKER + ANTI-SPAM) ---
-const callBtn = document.getElementById("call-btn");
-const billBtn = document.getElementById("bill-btn");
-const statusMsg = document.getElementById("status-msg");
+    try {
+      const { table, action } = await request.json();
+      const label = action === "bill" ? "Demande l'addition" : "Appelle le serveur";
+      const time = new Date().toLocaleTimeString("fr-TN", { hour: "2-digit", minute: "2-digit" });
+      const text = `🔔 Table ${table || "Inconnue"}\nAction : ${label}\nHeure : ${time}`;
 
-function showStatus(text) {
-  statusMsg.textContent = text;
-  statusMsg.style.display = "block";
-  setTimeout(() => {
-    statusMsg.style.display = "none";
-  }, 4000);
-}
+      const tgRes = await fetch(
+        `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: env.TELEGRAM_CHAT_ID,
+            text,
+          }),
+        }
+      );
 
-async function sendAlert(actionType, button, defaultLabel) {
-  button.disabled = true;
-  button.textContent = "Envoi...";
-
-  try {
-    const res = await fetch(WORKER_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        table: tableNumber,
-        action: actionType,
-      }),
-    });
-
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    showStatus("Serveur prévenu !");
-    button.textContent = "Envoyé ✓";
-  } catch (err) {
-    showStatus("Erreur d'envoi, réessayez.");
-    button.textContent = defaultLabel;
-    button.disabled = false;
-    return;
-  }
-
-  // Anti-spam : cooldown 60 secondes
-  setTimeout(() => {
-    button.disabled = false;
-    button.textContent = defaultLabel;
-  }, 60000);
-}
-
-if (callBtn) {
-  callBtn.addEventListener("click", () =>
-    sendAlert("call", callBtn, "🔔 Appeler le serveur")
-  );
-}
-
-if (billBtn) {
-  billBtn.addEventListener("click", () =>
-    sendAlert("bill", billBtn, "💳 L'addition")
-  );
-}
+      const tgData = await tgRes.text();
+      return new Response(tgData, {
+        status: tgRes.status,
+        headers: { ...corsHeaders(), "Content-Type": "application/json" },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ error: "Worker error" }), {
+        status: 500,
+        headers: { ...corsHeaders(), "Content-Type": "application/json" },
+      });
+    }
+  },
+};
