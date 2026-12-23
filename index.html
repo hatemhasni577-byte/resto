@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Menu Resto</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="header">
+    <h1>Nom du Resto</h1>
+    <span id="table-display" class="table-badge">Table --</span>
+  </header>
+
+  <nav class="categories" id="categories"></nav>
+
+  <main class="menu-list" id="menu-list"></main>
+
+  <div class="action-bar">
+    <button id="call-btn" class="btn btn-primary">🔔 Appeler le serveur</button>
+    <button id="bill-btn" class="btn btn-secondary">💳 L'addition</button>
+  </div>
+
+  <p id="status-msg" class="status-msg"></p>
+
+  <script src="script.js"></script>
+</body>
+</html>
