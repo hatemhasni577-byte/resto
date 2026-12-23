@@ -1,6 +1,5 @@
-// --- 1. CONFIG TELEGRAM ---
-const TELEGRAM_BOT_TOKEN = "9185595607:AAFcQQ3NPus4zHj3y4LsLI-Rm9nbtqfFrtk";
-const TELEGRAM_CHAT_ID = "-1005917510607";
+// --- 1. CONFIG WORKER (CLOUDFLARE) ---
+const WORKER_URL = "https://resto.hatemhasni577.workers.dev";
 
 // --- 2. TABLE NUMBER FROM URL (?table=5) ---
 const params = new URLSearchParams(window.location.search);
@@ -56,7 +55,7 @@ function renderMenu(filter) {
 renderCategories("Tous");
 renderMenu("Tous");
 
-// --- 4. APPEL SERVEUR / ADDITION (TELEGRAM + ANTI-SPAM) ---
+// --- 4. APPEL SERVEUR / ADDITION (WORKER + ANTI-SPAM) ---
 const callBtn = document.getElementById("call-btn");
 const billBtn = document.getElementById("bill-btn");
 const statusMsg = document.getElementById("status-msg");
@@ -69,25 +68,21 @@ function showStatus(text) {
   }, 4000);
 }
 
-async function sendTelegramAlert(actionText, button, defaultLabel) {
-  const time = new Date().toLocaleTimeString("fr-TN", { hour: "2-digit", minute: "2-digit" });
-  const message = `🔔 *Table ${tableNumber}*\nAction : ${actionText}\nHeure : ${time}`;
-
+async function sendAlert(actionType, button, defaultLabel) {
   button.disabled = true;
   button.textContent = "Envoi...";
 
   try {
-    const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    const res = await fetch(WORKER_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        chat_id: TELEGRAM_CHAT_ID,
-        text: message,
-        parse_mode: "Markdown",
+        table: tableNumber,
+        action: actionType,
       }),
     });
 
-    if (!res.ok) throw new Error("Erreur Telegram");
+    if (!res.ok) throw new Error("Erreur Worker");
     showStatus("Serveur prévenu !");
     button.textContent = "Envoyé ✓";
   } catch (err) {
@@ -104,10 +99,17 @@ async function sendTelegramAlert(actionText, button, defaultLabel) {
   }, 60000);
 }
 
-callBtn.addEventListener("click", () =>
-  sendTelegramAlert("Appelle le serveur", callBtn, "🔔 Appeler le serveur")
-);
+if (callBtn) {
+  callBtn.addEventListener("click", () =>
+    sendAlert("call", callBtn, "🔔 Appeler le serveur")
+  );
+}
 
+if (billBtn) {
+  billBtn.addEventListener("click", () =>
+    sendAlert("bill", billBtn, "💳 L'addition")
+  );
+}
 billBtn.addEventListener("click", () =>
   sendTelegramAlert("Demande l'addition", billBtn, "💳 L'addition")
 );
