@@ -82,7 +82,7 @@ async function sendAlert(actionType, button, defaultLabel) {
       }),
     });
 
-    if (!res.ok) throw new Error("Erreur Worker");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     showStatus("Serveur prévenu !");
     button.textContent = "Envoyé ✓";
   } catch (err) {
@@ -110,6 +110,3 @@ if (billBtn) {
     sendAlert("bill", billBtn, "💳 L'addition")
   );
 }
-billBtn.addEventListener("click", () =>
-  sendTelegramAlert("Demande l'addition", billBtn, "💳 L'addition")
-);
